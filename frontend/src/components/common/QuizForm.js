@@ -12,6 +12,13 @@ export const QuizForm = ({ questions, onSubmit, busy, submitLabel = 'Submit answ
 
   const submit = (e) => {
     e.preventDefault();
+    const blank = questions.filter((q) => (answers[q.id] || '').trim() === '').length;
+    if (blank > 0) {
+      const ok = window.confirm(
+        `You left ${blank} question${blank === 1 ? '' : 's'} unanswered. Unanswered questions count as wrong. Submit anyway?`
+      );
+      if (!ok) return;
+    }
     onSubmit(questions.map((q) => ({ questionId: q.id, answer: answers[q.id] || '' })));
   };
 

@@ -16,6 +16,7 @@ export * from './common/FormInput';
 export * from './common/LessonViewer';
 export * from './common/Modal';
 export * from './common/OfflineBanner';
+export * from './common/Pager';
 export * from './common/PageHeader';
 export * from './common/ProgressBar';
 export * from './common/QuizForm';

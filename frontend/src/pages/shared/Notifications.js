@@ -5,6 +5,7 @@ import {
   FormInput,
   NotificationItem,
   PageHeader,
+  Pager,
   Toggle,
 } from '../../components';
 import { useAsync } from '../../hooks/useAsync';
@@ -29,6 +30,8 @@ export function Notifications() {
   const settings = useAsync(getSettings, []);
   const [form, setForm] = useState(null);
   const [msg, setMsg] = useState({ text: '', ok: false });
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
 
   useEffect(() => {
     if (settings.data && !form) setForm(settings.data);
@@ -96,13 +99,25 @@ export function Notifications() {
           {list.error && <p className="err">{list.error}</p>}
           {list.data && list.data.length === 0 && <p className="muted">No notifications yet.</p>}
           {list.data &&
-            list.data.map((n) => (
+            list.data.slice((page - 1) * size, page * size).map((n) => (
               <NotificationItem
                 key={n.id}
                 n={[`${TYPE_ICONS[n.type] || '🔔'} ${n.title}`, n.message, formatDateTime(n.createdAt), n.read ? 1 : 0]}
                 onClick={() => open(n)}
               />
             ))}
+          {list.data && list.data.length > 10 && (
+            <Pager
+              total={list.data.length}
+              page={Math.min(page, Math.max(1, Math.ceil(list.data.length / size)))}
+              size={size}
+              onPage={setPage}
+              onSize={(s) => {
+                setSize(s);
+                setPage(1);
+              }}
+            />
+          )}
         </Card>
 
         <Card title="Reminder settings">

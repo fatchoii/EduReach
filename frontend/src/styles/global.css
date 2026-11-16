@@ -705,3 +705,12 @@ pre {
 @media (max-width: 900px) {
   .builder { grid-template-columns: 1fr; }
 }
+
+/* Pagination */
+.pager { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; justify-content: space-between; margin-top: 0.8rem; }
+.pages { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.pages .btn { padding: 0.3rem 0.7rem; min-width: 2.2rem; }
+.pages .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.pages .gap { padding: 0 0.3rem; color: var(--m); }
+.per-page { display: flex; align-items: center; gap: 0.4rem; }
+.per-page select { width: auto; }
