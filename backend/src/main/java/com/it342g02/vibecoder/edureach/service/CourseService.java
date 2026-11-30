@@ -16,10 +16,12 @@ public class CourseService {
 
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
+    private final AccessService access;
 
-    public CourseService(CourseRepository courseRepository, UserRepository userRepository) {
+    public CourseService(CourseRepository courseRepository, UserRepository userRepository, AccessService access) {
         this.courseRepository = courseRepository;
         this.userRepository = userRepository;
+        this.access = access;
     }
 
     public List<CourseDto> findAll(Long instructorId, String status) {
@@ -33,17 +35,22 @@ public class CourseService {
         } else {
             list = courseRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.canReadCourse(e)).map(this::toDto).toList();
     }
 
     public CourseDto findById(Long id) {
-        return toDto(get(id));
+        Course e = get(id);
+        if (!(access.canReadCourse(e))) {
+            throw new ResourceNotFoundException("Course not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public CourseDto create(CourseDto dto) {
         Course entity = new Course();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getInstructor());
         Course saved = courseRepository.save(entity);
         return toDto(saved);
     }
@@ -51,16 +58,17 @@ public class CourseService {
     @Transactional
     public CourseDto update(Long id, CourseDto dto) {
         Course entity = get(id);
+        access.requireOwnerOrAdmin(entity.getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getInstructor());
         return toDto(courseRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!courseRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Course not found with id " + id);
-        }
-        courseRepository.deleteById(id);
+        Course entity = get(id);
+        access.requireOwnerOrAdmin(entity.getInstructor());
+        courseRepository.delete(entity);
     }
 
     private Course get(Long id) {

@@ -9,6 +9,8 @@ public interface SyncLogRepository extends JpaRepository<SyncLog, Long> {
 
     List<SyncLog> findByUserId(Long userId);
 
+    Optional<SyncLog> findFirstByUserIdAndClientId(Long userId, String clientId);
+
     boolean existsByUserIdAndClientId(Long userId, String clientId);
 
     List<SyncLog> findAllByOrderBySyncedAtDesc();

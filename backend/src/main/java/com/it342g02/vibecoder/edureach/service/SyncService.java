@@ -15,13 +15,15 @@ import com.it342g02.vibecoder.edureach.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Receives what a learner did while offline (lessons completed, quizzes taken) and applies it.
- * Every event has a client-generated id, so retrying a sync never counts anything twice.
- * Not transactional on purpose: each event succeeds or fails on its own.
+ * Every event has a client-generated id, and the database allows each id only once per user, so a
+ * retry (or two requests at the same moment) never counts anything twice. An event that FAILED
+ * earlier may be sent again. Not transactional on purpose: each event succeeds or fails on its own.
  */
 @Service
 public class SyncService {
@@ -53,19 +55,30 @@ public class SyncService {
                 results.add(new SyncResultDto(null, "FAILED", "clientId is required", null, null));
                 continue;
             }
-            if (syncLogRepository.existsByUserIdAndClientId(user.getId(), event.clientId())) {
+
+            // Claim the event id first. A row that already exists means it was handled (or is being handled).
+            SyncLog log = syncLogRepository.findFirstByUserIdAndClientId(user.getId(), event.clientId()).orElse(null);
+            if (log != null && !"FAILED".equals(log.getStatus())) {
                 duplicates++;
                 results.add(new SyncResultDto(event.clientId(), "DUPLICATE", "Already synced", null, null));
                 continue;
             }
             try {
+                log = log == null ? newLog(user, request.deviceId(), event) : retry(log, request.deviceId());
+            } catch (DataIntegrityViolationException claimedByAnotherRequest) {
+                duplicates++;
+                results.add(new SyncResultDto(event.clientId(), "DUPLICATE", "Already synced", null, null));
+                continue;
+            }
+
+            try {
                 SyncResultDto result = handle(email, event);
-                record(user, request.deviceId(), event, "SYNCED", result.message());
+                finish(log, "SYNCED", result.message());
                 synced++;
                 results.add(result);
             } catch (RuntimeException ex) {
                 String message = ex.getMessage() == null ? "Unexpected error" : ex.getMessage();
-                record(user, request.deviceId(), event, "FAILED", message);
+                finish(log, "FAILED", message);
                 failed++;
                 results.add(new SyncResultDto(event.clientId(), "FAILED", message, null, null));
             }
@@ -105,15 +118,27 @@ public class SyncService {
         }
     }
 
-    private void record(User user, String deviceId, SyncEvent event, String status, String message) {
+    private SyncLog newLog(User user, String deviceId, SyncEvent event) {
         SyncLog log = new SyncLog();
         log.setUser(user);
         log.setDeviceId(deviceId);
         log.setEventType(event.type());
         log.setClientId(event.clientId());
+        log.setStatus("PROCESSING");
+        log.setOccurredAt(event.occurredAt() == null ? LocalDateTime.now() : event.occurredAt());
+        return syncLogRepository.save(log);
+    }
+
+    private SyncLog retry(SyncLog log, String deviceId) {
+        log.setStatus("PROCESSING");
+        log.setDeviceId(deviceId);
+        return syncLogRepository.save(log);
+    }
+
+    private void finish(SyncLog log, String status, String message) {
         log.setStatus(status);
         log.setMessage(message == null ? null : message.substring(0, Math.min(message.length(), 900)));
-        log.setOccurredAt(event.occurredAt() == null ? LocalDateTime.now() : event.occurredAt());
+        log.setSyncedAt(LocalDateTime.now());
         syncLogRepository.save(log);
     }
 }

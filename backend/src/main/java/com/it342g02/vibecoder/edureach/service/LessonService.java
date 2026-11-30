@@ -16,10 +16,12 @@ public class LessonService {
 
     private final LessonRepository lessonRepository;
     private final ModuleRepository moduleRepository;
+    private final AccessService access;
 
-    public LessonService(LessonRepository lessonRepository, ModuleRepository moduleRepository) {
+    public LessonService(LessonRepository lessonRepository, ModuleRepository moduleRepository, AccessService access) {
         this.lessonRepository = lessonRepository;
         this.moduleRepository = moduleRepository;
+        this.access = access;
     }
 
     public List<LessonDto> findAll(Long moduleId, String status) {
@@ -33,17 +35,22 @@ public class LessonService {
         } else {
             list = lessonRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.canReadContent(e.getModule().getCourse(), e.getStatus(), "PUBLISHED")).map(this::toDto).toList();
     }
 
     public LessonDto findById(Long id) {
-        return toDto(get(id));
+        Lesson e = get(id);
+        if (!(access.canReadContent(e.getModule().getCourse(), e.getStatus(), "PUBLISHED"))) {
+            throw new ResourceNotFoundException("Lesson not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public LessonDto create(LessonDto dto) {
         Lesson entity = new Lesson();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getModule().getCourse().getInstructor());
         Lesson saved = lessonRepository.save(entity);
         return toDto(saved);
     }
@@ -51,16 +58,17 @@ public class LessonService {
     @Transactional
     public LessonDto update(Long id, LessonDto dto) {
         Lesson entity = get(id);
+        access.requireOwnerOrAdmin(entity.getModule().getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getModule().getCourse().getInstructor());
         return toDto(lessonRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!lessonRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Lesson not found with id " + id);
-        }
-        lessonRepository.deleteById(id);
+        Lesson entity = get(id);
+        access.requireOwnerOrAdmin(entity.getModule().getCourse().getInstructor());
+        lessonRepository.delete(entity);
     }
 
     private Lesson get(Long id) {

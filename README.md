@@ -26,7 +26,14 @@ Requirements: Java 21 and a Supabase project (hosted PostgreSQL).
    ```
 4. The API runs at http://localhost:8080. Tables are created automatically in the `edureach` schema and demo data is inserted on the first run.
 
-Demo accounts (password `password123`): `admin@edureach.com`, `teacher@edureach.com` (instructor), `ana@edureach.com` (learner), `parent@edureach.com`. To register an Admin on the sign-up page, enter the admin code (`edureach-admin` unless `ADMIN_SIGNUP_CODE` is set).
+Demo accounts (password `password123`): `admin@edureach.com`, `teacher@edureach.com` (instructor), `ana@edureach.com` (learner), `parent@edureach.com`.
+
+**Required settings.** The backend refuses to start without these three values in `backend/.env` (there are no defaults, so nobody can guess them from the repository):
+
+- `JWT_SECRET`: a long random string (32+ characters)
+- `ADMIN_SIGNUP_CODE` and `INSTRUCTOR_SIGNUP_CODE`: secret codes the school gives to people who may register as Admin or Instructor on the sign-up page. Learners and parents sign up freely.
+
+See `backend/.env.example` for a PowerShell command that generates the secret. Never put these values in Git.
 
 If the roles or tables change between versions, reset the schema in the Supabase SQL Editor and restart the backend:
 ```sql
