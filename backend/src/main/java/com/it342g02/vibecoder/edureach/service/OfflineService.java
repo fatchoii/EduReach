@@ -34,11 +34,12 @@ public class OfflineService {
     private final QuestionBankRepository questionBankRepository;
     private final SyncPolicyService syncPolicyService;
     private final ObjectMapper objectMapper;
+    private final AccessService access;
 
     public OfflineService(CourseRepository courseRepository, ModuleRepository moduleRepository,
                           LessonRepository lessonRepository, AssessmentRepository assessmentRepository,
                           QuestionBankRepository questionBankRepository, SyncPolicyService syncPolicyService,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper, AccessService access) {
         this.courseRepository = courseRepository;
         this.moduleRepository = moduleRepository;
         this.lessonRepository = lessonRepository;
@@ -46,6 +47,7 @@ public class OfflineService {
         this.questionBankRepository = questionBankRepository;
         this.syncPolicyService = syncPolicyService;
         this.objectMapper = objectMapper;
+        this.access = access;
     }
 
     public OfflinePackageDto buildPackage(Long courseId) {
@@ -54,6 +56,7 @@ public class OfflineService {
         if (!"PUBLISHED".equals(course.getStatus())) {
             throw new ResourceNotFoundException("Course is not published");
         }
+        access.requireEnrolledOrStaff(course);
         int maxMb = syncPolicyService.current().getMaxPackageMb();
 
         List<OfflineModuleDto> modules = new ArrayList<>();

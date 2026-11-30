@@ -9,11 +9,12 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 @Entity
-@Table(name = "parent_students")
+@Table(name = "parent_students", uniqueConstraints = @UniqueConstraint(columnNames = {"parent_id", "student_id"}))
 public class ParentStudent {
 
     @Id

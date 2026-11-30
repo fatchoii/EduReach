@@ -16,10 +16,12 @@ public class ParentStudentService {
 
     private final ParentStudentRepository parentStudentRepository;
     private final UserRepository userRepository;
+    private final AccessService access;
 
-    public ParentStudentService(ParentStudentRepository parentStudentRepository, UserRepository userRepository) {
+    public ParentStudentService(ParentStudentRepository parentStudentRepository, UserRepository userRepository, AccessService access) {
         this.parentStudentRepository = parentStudentRepository;
         this.userRepository = userRepository;
+        this.access = access;
     }
 
     public List<ParentStudentDto> findAll(Long parentId, Long studentId) {
@@ -33,17 +35,23 @@ public class ParentStudentService {
         } else {
             list = parentStudentRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.isAdmin() || access.isSelf(e.getParent())).map(this::toDto).toList();
     }
 
     public ParentStudentDto findById(Long id) {
-        return toDto(get(id));
+        ParentStudent e = get(id);
+        if (!(access.isAdmin() || access.isSelf(e.getParent()))) {
+            throw new ResourceNotFoundException("ParentStudent not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public ParentStudentDto create(ParentStudentDto dto) {
         ParentStudent entity = new ParentStudent();
+        access.requireAdmin();
         apply(entity, dto);
+        
         ParentStudent saved = parentStudentRepository.save(entity);
         return toDto(saved);
     }
@@ -51,16 +59,16 @@ public class ParentStudentService {
     @Transactional
     public ParentStudentDto update(Long id, ParentStudentDto dto) {
         ParentStudent entity = get(id);
+        access.requireAdmin();
         apply(entity, dto);
         return toDto(parentStudentRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!parentStudentRepository.existsById(id)) {
-            throw new ResourceNotFoundException("ParentStudent not found with id " + id);
-        }
-        parentStudentRepository.deleteById(id);
+        ParentStudent entity = get(id);
+        access.requireAdmin();
+        parentStudentRepository.delete(entity);
     }
 
     private ParentStudent get(Long id) {

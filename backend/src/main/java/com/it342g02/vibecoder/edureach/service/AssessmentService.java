@@ -16,10 +16,12 @@ public class AssessmentService {
 
     private final AssessmentRepository assessmentRepository;
     private final ModuleRepository moduleRepository;
+    private final AccessService access;
 
-    public AssessmentService(AssessmentRepository assessmentRepository, ModuleRepository moduleRepository) {
+    public AssessmentService(AssessmentRepository assessmentRepository, ModuleRepository moduleRepository, AccessService access) {
         this.assessmentRepository = assessmentRepository;
         this.moduleRepository = moduleRepository;
+        this.access = access;
     }
 
     public List<AssessmentDto> findAll(Long moduleId, String status) {
@@ -33,17 +35,22 @@ public class AssessmentService {
         } else {
             list = assessmentRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.canReadContent(e.getModule().getCourse(), e.getStatus(), "ACTIVE")).map(this::toDto).toList();
     }
 
     public AssessmentDto findById(Long id) {
-        return toDto(get(id));
+        Assessment e = get(id);
+        if (!(access.canReadContent(e.getModule().getCourse(), e.getStatus(), "ACTIVE"))) {
+            throw new ResourceNotFoundException("Assessment not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public AssessmentDto create(AssessmentDto dto) {
         Assessment entity = new Assessment();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getModule().getCourse().getInstructor());
         Assessment saved = assessmentRepository.save(entity);
         return toDto(saved);
     }
@@ -51,16 +58,17 @@ public class AssessmentService {
     @Transactional
     public AssessmentDto update(Long id, AssessmentDto dto) {
         Assessment entity = get(id);
+        access.requireOwnerOrAdmin(entity.getModule().getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getModule().getCourse().getInstructor());
         return toDto(assessmentRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!assessmentRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Assessment not found with id " + id);
-        }
-        assessmentRepository.deleteById(id);
+        Assessment entity = get(id);
+        access.requireOwnerOrAdmin(entity.getModule().getCourse().getInstructor());
+        assessmentRepository.delete(entity);
     }
 
     private Assessment get(Long id) {

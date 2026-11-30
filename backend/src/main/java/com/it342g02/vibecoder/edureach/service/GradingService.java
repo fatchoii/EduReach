@@ -15,6 +15,8 @@ import com.it342g02.vibecoder.edureach.entity.QuestionBank;
 import com.it342g02.vibecoder.edureach.entity.Submission;
 import com.it342g02.vibecoder.edureach.entity.SubmissionAnswer;
 import com.it342g02.vibecoder.edureach.entity.User;
+import com.it342g02.vibecoder.edureach.entity.Role;
+import com.it342g02.vibecoder.edureach.exception.BusinessRuleException;
 import com.it342g02.vibecoder.edureach.exception.ResourceNotFoundException;
 import com.it342g02.vibecoder.edureach.repository.AssessmentRepository;
 import com.it342g02.vibecoder.edureach.repository.QuestionBankRepository;
@@ -27,6 +29,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,11 +49,18 @@ public class GradingService {
     private final ProgressService progressService;
     private final AlertService alertService;
     private final SubmissionService submissionService;
+    private final AccessService access;
+    private final int maxAttempts;
+    private final boolean allowLate;
+    private final int maxOfflineDays;
 
     public GradingService(AssessmentRepository assessmentRepository, QuestionBankRepository questionBankRepository,
                           SubmissionRepository submissionRepository, SubmissionAnswerRepository submissionAnswerRepository,
                           UserRepository userRepository, ProgressService progressService, AlertService alertService,
-                          SubmissionService submissionService) {
+                          SubmissionService submissionService, AccessService access,
+                          @Value("${app.quiz.max-attempts}") int maxAttempts,
+                          @Value("${app.quiz.allow-late-submissions}") boolean allowLate,
+                          @Value("${app.sync.max-offline-days}") int maxOfflineDays) {
         this.assessmentRepository = assessmentRepository;
         this.questionBankRepository = questionBankRepository;
         this.submissionRepository = submissionRepository;
@@ -58,6 +69,10 @@ public class GradingService {
         this.progressService = progressService;
         this.alertService = alertService;
         this.submissionService = submissionService;
+        this.access = access;
+        this.maxAttempts = maxAttempts;
+        this.allowLate = allowLate;
+        this.maxOfflineDays = maxOfflineDays;
     }
 
     /** The quiz as the learner should see it (no correct answers). */
@@ -65,6 +80,9 @@ public class GradingService {
     public QuizDto getQuiz(Long assessmentId) {
         Assessment assessment = assessmentRepository.findById(assessmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment not found with id " + assessmentId));
+        if (!access.canReadContent(assessment.getModule().getCourse(), assessment.getStatus(), "ACTIVE")) {
+            throw new ResourceNotFoundException("Assessment not found with id " + assessmentId);
+        }
         List<QuizQuestionDto> questions = questionBankRepository.findByAssessmentId(assessmentId).stream()
                 .map(q -> new QuizQuestionDto(q.getId(), q.getQuestionText(), q.getQuestionType(),
                         splitOptions(q.getOptions()), q.getPoints()))
@@ -84,6 +102,22 @@ public class GradingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment not found with id " + assessmentId));
         User student = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (student.getRole() != Role.LEARNER) {
+            throw new AccessDeniedException("Only learners can submit answers");
+        }
+        Course course = assessment.getModule().getCourse();
+        access.requireEnrolled(student, course);
+        if (!"PUBLISHED".equals(course.getStatus()) || !"ACTIVE".equals(assessment.getStatus())) {
+            throw new BusinessRuleException("This quiz is not open.");
+        }
+        LocalDateTime when = effectiveTime(submittedAt);
+        if (!allowLate && assessment.getDueDate() != null && when.toLocalDate().isAfter(assessment.getDueDate())) {
+            throw new BusinessRuleException("The deadline for this quiz has passed.");
+        }
+        int used = submissionRepository.findByAssessmentIdAndUserId(assessmentId, student.getId()).size();
+        if (maxAttempts > 0 && used >= maxAttempts) {
+            throw new BusinessRuleException("You have used all " + maxAttempts + " attempts for this quiz.");
+        }
         List<QuestionBank> questions = questionBankRepository.findByAssessmentId(assessmentId);
 
         Map<Long, String> given = new HashMap<>();
@@ -99,9 +133,7 @@ public class GradingService {
         submission.setUser(student);
         submission.setScore(0.0);
         submission.setStatus(needsReview ? "PENDING_REVIEW" : "GRADED");
-        if (submittedAt != null) {
-            submission.setSubmittedAt(submittedAt);
-        }
+        submission.setSubmittedAt(when);
         submission = submissionRepository.save(submission);
 
         int totalPoints = 0;
@@ -133,7 +165,6 @@ public class GradingService {
         submission.setScore(score);
         submissionRepository.save(submission);
 
-        Course course = assessment.getModule().getCourse();
         progressService.recalculate(student, course);
         if (needsReview) {
             alertService.notifyUser(course.getInstructor(), "GENERAL", "New submission to review",
@@ -152,6 +183,7 @@ public class GradingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Submission not found with id " + submissionId));
         User grader = userRepository.findByEmail(graderEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        access.requireCourseStaff(submission.getAssessment().getModule().getCourse());
 
         if (request.overrides() != null && !request.overrides().isEmpty()) {
             Map<Long, Boolean> corrections = new HashMap<>();
@@ -189,6 +221,16 @@ public class GradingService {
         alertService.notifyUser(submission.getUser(), "GRADE", "Your submission was graded",
                 submission.getAssessment().getTitle() + ": " + Math.round(submission.getScore()) + "%." + feedback, null);
         return submissionService.findById(submissionId);
+    }
+
+    /** The client's clock is not trusted: never in the future, and never older than the offline window. */
+    private LocalDateTime effectiveTime(LocalDateTime clientTime) {
+        LocalDateTime now = LocalDateTime.now();
+        if (clientTime == null || clientTime.isAfter(now)) {
+            return now;
+        }
+        LocalDateTime earliest = now.minusDays(maxOfflineDays);
+        return clientTime.isBefore(earliest) ? earliest : clientTime;
     }
 
     private List<String> splitOptions(String options) {

@@ -29,9 +29,11 @@ export async function login(email, password) {
   return startSession(response);
 }
 
-export async function register({ name, email, password, role, adminCode }) {
+export async function register({ name, email, password, role, code }) {
   const body = { fullName: name, email, password, role: role.toUpperCase() };
-  if (role === 'Admin') body.adminCode = adminCode;
+  // Instructors and admins need the secret code given by the school.
+  if (role === 'Admin') body.adminCode = code;
+  if (role === 'Instructor') body.instructorCode = code;
   const response = await post('/api/auth/register', body, { auth: false });
   return startSession(response);
 }

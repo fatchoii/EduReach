@@ -14,13 +14,14 @@ export function Auth({ mode, onAuth }) {
     password: '',
     confirm: '',
     role: 'Learner',
-    adminCode: '',
+    code: '',
   });
 
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const needsCode = f.role === 'Admin' || f.role === 'Instructor';
 
   const go = async (e) => {
     e.preventDefault();
@@ -32,16 +33,16 @@ export function Auth({ mode, onAuth }) {
 
     if (mode === 'register') {
       if (!f.name.trim()) return setErr('Full name is required.');
-      if (f.password.length < 6) return setErr('Password must be at least 6 characters.');
+      if (f.password.length < 8) return setErr('Password must be at least 8 characters.');
       if (f.password !== f.confirm) return setErr('Passwords do not match.');
-      if (f.role === 'Admin' && !f.adminCode.trim()) return setErr('Enter the admin code.');
+      if (needsCode && !f.code.trim()) return setErr(`Enter the ${f.role.toLowerCase()} code from your school.`);
     }
 
     setBusy(true);
     try {
       const user =
         mode === 'register'
-          ? await register({ name: f.name, email: f.email, password: f.password, role: f.role, adminCode: f.adminCode })
+          ? await register({ name: f.name, email: f.email, password: f.password, role: f.role, code: f.code })
           : await login(f.email, f.password);
 
       onAuth(user);
@@ -85,8 +86,13 @@ export function Auth({ mode, onAuth }) {
               value={f.confirm}
               onChange={set('confirm')}
             />
-            {f.role === 'Admin' && (
-              <FormInput label="Admin code" type="password" value={f.adminCode} onChange={set('adminCode')} />
+            {needsCode && (
+              <FormInput
+                label={`${f.role} code (given by your school)`}
+                type="password"
+                value={f.code}
+                onChange={set('code')}
+              />
             )}
           </>
         )}

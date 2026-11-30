@@ -9,11 +9,12 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 @Entity
-@Table(name = "notification_settings")
+@Table(name = "notification_settings", uniqueConstraints = @UniqueConstraint(columnNames = {"user_id"}))
 public class NotificationSetting {
 
     @Id

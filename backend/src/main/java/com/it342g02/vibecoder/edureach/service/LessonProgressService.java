@@ -19,11 +19,13 @@ public class LessonProgressService {
     private final LessonProgressRepository lessonProgressRepository;
     private final UserRepository userRepository;
     private final LessonRepository lessonRepository;
+    private final AccessService access;
 
-    public LessonProgressService(LessonProgressRepository lessonProgressRepository, UserRepository userRepository, LessonRepository lessonRepository) {
+    public LessonProgressService(LessonProgressRepository lessonProgressRepository, UserRepository userRepository, LessonRepository lessonRepository, AccessService access) {
         this.lessonProgressRepository = lessonProgressRepository;
         this.userRepository = userRepository;
         this.lessonRepository = lessonRepository;
+        this.access = access;
     }
 
     public List<LessonProgressDto> findAll(Long userId, Long lessonId) {
@@ -37,17 +39,22 @@ public class LessonProgressService {
         } else {
             list = lessonProgressRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.isCourseStaff(e.getLesson().getModule().getCourse())).map(this::toDto).toList();
     }
 
     public LessonProgressDto findById(Long id) {
-        return toDto(get(id));
+        LessonProgress e = get(id);
+        if (!(access.isCourseStaff(e.getLesson().getModule().getCourse()))) {
+            throw new ResourceNotFoundException("LessonProgress not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public LessonProgressDto create(LessonProgressDto dto) {
         LessonProgress entity = new LessonProgress();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getLesson().getModule().getCourse().getInstructor());
         LessonProgress saved = lessonProgressRepository.save(entity);
         return toDto(saved);
     }
@@ -55,16 +62,17 @@ public class LessonProgressService {
     @Transactional
     public LessonProgressDto update(Long id, LessonProgressDto dto) {
         LessonProgress entity = get(id);
+        access.requireOwnerOrAdmin(entity.getLesson().getModule().getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getLesson().getModule().getCourse().getInstructor());
         return toDto(lessonProgressRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!lessonProgressRepository.existsById(id)) {
-            throw new ResourceNotFoundException("LessonProgress not found with id " + id);
-        }
-        lessonProgressRepository.deleteById(id);
+        LessonProgress entity = get(id);
+        access.requireOwnerOrAdmin(entity.getLesson().getModule().getCourse().getInstructor());
+        lessonProgressRepository.delete(entity);
     }
 
     private LessonProgress get(Long id) {
