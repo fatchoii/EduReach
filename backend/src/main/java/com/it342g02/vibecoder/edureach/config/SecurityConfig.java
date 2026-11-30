@@ -32,7 +32,7 @@ public class SecurityConfig {
             "/api/courses/**", "/api/modules/**", "/api/lessons/**", "/api/assessments/**",
             "/api/questions/**", "/api/enrollments/**", "/api/submissions/**",
             "/api/submission-answers/**", "/api/badges/**",
-            "/api/live-sessions/**", "/api/lesson-progress/**"
+            "/api/live-sessions/**", "/api/lesson-progress/**", "/api/files/**"
     };
 
     /** Only instructors and admins may read these (they contain answers or other learners' data). */
