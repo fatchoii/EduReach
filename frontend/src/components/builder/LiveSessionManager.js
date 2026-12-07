@@ -4,7 +4,7 @@ import { liveSessions } from '../../services/contentService';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { DataTable } from '../common/DataTable';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, safeUrl } from '../../utils/format';
 
 /** Schedule live sessions. Learners enrolled in the course are sent an invite notification. */
 export const LiveSessionManager = ({ courseId }) => {
@@ -52,8 +52,8 @@ export const LiveSessionManager = ({ courseId }) => {
           rows={data.map((s) => [
             s.title,
             formatDateTime(s.scheduledAt),
-            s.meetingUrl ? (
-              <a href={s.meetingUrl} target="_blank" rel="noreferrer">
+            safeUrl(s.meetingUrl) ? (
+              <a href={safeUrl(s.meetingUrl)} target="_blank" rel="noreferrer">
                 Join link
               </a>
             ) : (

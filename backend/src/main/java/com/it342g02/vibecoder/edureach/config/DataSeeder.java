@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -41,7 +42,7 @@ import org.springframework.stereotype.Component;
 public class DataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
-    private static final String DEMO_PASSWORD = "password123";
+    private static final String DEFAULT_DEMO_PASSWORD = "password123";
 
     private static final String[] MODULE_TITLES = {
             "Basic Addition", "Addition with Regrouping", "Basic Subtraction",
@@ -81,6 +82,8 @@ public class DataSeeder implements CommandLineRunner {
     private final ProgressService progressService;
     private final AlertService alertService;
     private final SyncPolicyService syncPolicyService;
+    private final boolean seedEnabled;
+    private final String demoPassword;
 
     public DataSeeder(UserRepository userRepository, CourseRepository courseRepository,
                       EnrollmentRepository enrollmentRepository, ModuleRepository moduleRepository,
@@ -89,7 +92,9 @@ public class DataSeeder implements CommandLineRunner {
                       SubmissionAnswerRepository submissionAnswerRepository,
                       ParentStudentRepository parentStudentRepository, LiveSessionRepository liveSessionRepository,
                       PasswordEncoder passwordEncoder, ProgressService progressService, AlertService alertService,
-                      SyncPolicyService syncPolicyService) {
+                      SyncPolicyService syncPolicyService,
+                      @Value("${app.seed.enabled:true}") boolean seedEnabled,
+                      @Value("${app.seed.demo-password:password123}") String demoPassword) {
         this.userRepository = userRepository;
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -105,15 +110,21 @@ public class DataSeeder implements CommandLineRunner {
         this.progressService = progressService;
         this.alertService = alertService;
         this.syncPolicyService = syncPolicyService;
+        this.seedEnabled = seedEnabled;
+        this.demoPassword = demoPassword;
     }
 
     @Override
     public void run(String... args) {
         syncPolicyService.current();
-        if (userRepository.count() > 0) {
+        if (!seedEnabled || userRepository.count() > 0) {
             return;
         }
-        String hash = passwordEncoder.encode(DEMO_PASSWORD);
+        if (demoPassword == null || demoPassword.length() < 8) {
+            log.warn("Demo data skipped: DEMO_PASSWORD must be at least 8 characters.");
+            return;
+        }
+        String hash = passwordEncoder.encode(demoPassword);
 
         saveUser("System Admin", "admin@edureach.com", Role.ADMIN, hash);
         User instructor = saveUser("Ms. Santos", "teacher@edureach.com", Role.INSTRUCTOR, hash);
@@ -224,8 +235,10 @@ public class DataSeeder implements CommandLineRunner {
         alertService.notifyCourseLearners(sampaguita, "NEW_CONTENT", "New lesson: " + lessons.get(0).getTitle(),
                 "A new lesson was added to " + sampaguita.getTitle() + ".", "SEED:LESSON:" + lessons.get(0).getId());
 
+        // Only print the password when it is the well-known local default; a private one stays out of the logs.
+        String shown = DEFAULT_DEMO_PASSWORD.equals(demoPassword) ? demoPassword : "(the DEMO_PASSWORD you set)";
         log.info("Demo data created. Password for every account: {}. Accounts: admin@edureach.com, teacher@edureach.com, "
-                + "parent@edureach.com, ana@edureach.com (learner)", DEMO_PASSWORD);
+                + "parent@edureach.com, ana@edureach.com (learner)", shown);
     }
 
     private User saveUser(String name, String email, Role role, String hash) {

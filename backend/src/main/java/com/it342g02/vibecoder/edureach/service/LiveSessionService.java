@@ -90,7 +90,7 @@ public class LiveSessionService {
             e.setScheduledAt(d.scheduledAt());
         }
         if (d.meetingUrl() != null) {
-            e.setMeetingUrl(d.meetingUrl());
+            e.setMeetingUrl(UrlRules.webUrl(d.meetingUrl(), "Meeting link"));
         }
     }
 

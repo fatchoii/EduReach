@@ -97,7 +97,7 @@ public class LessonService {
             e.setContentType(d.contentType());
         }
         if (d.contentUrl() != null) {
-            e.setContentUrl(d.contentUrl());
+            e.setContentUrl(UrlRules.webUrl(d.contentUrl(), "Lesson file or link"));
         }
         if (d.durationMinutes() != null) {
             e.setDurationMinutes(d.durationMinutes());

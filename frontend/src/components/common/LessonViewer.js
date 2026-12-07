@@ -1,11 +1,13 @@
 import React from 'react';
-import { slidesEmbed, youtubeEmbed } from '../../utils/format';
+import { safeUrl, slidesEmbed, youtubeEmbed } from '../../utils/format';
 
 // Shows a lesson according to its content type: text, video, audio or slides.
 export const LessonViewer = ({ lesson }) => {
   if (!lesson) return <p className="muted">Select a lesson to start.</p>;
 
-  const { contentType, contentUrl, textContent, instructions, description } = lesson;
+  const { contentType, textContent, instructions, description } = lesson;
+  // Links that are not http(s) are dropped here, whatever is stored in the database
+  const contentUrl = safeUrl(lesson.contentUrl);
   const embed = youtubeEmbed(contentUrl);
   const slides = slidesEmbed(contentUrl);
   const hasMediaSection = contentType === 'VIDEO' || contentType === 'AUDIO' || contentType === 'SLIDES';

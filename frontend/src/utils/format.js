@@ -21,6 +21,19 @@ export const uid = () =>
     ? window.crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
+// Only plain web links (http/https) may be used as a link, image, video or iframe address.
+// Anything else (javascript:, data:, ...) becomes '' so it can never run code in the viewer's browser.
+export const safeUrl = (url) => {
+  if (!url || typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? trimmed : '';
+  } catch {
+    return '';
+  }
+};
+
 // YouTube links cannot play in a <video> tag; turn them into an embeddable address.
 export const youtubeEmbed = (url) => {
   if (!url) return null;
@@ -72,8 +85,8 @@ export const slidesEmbed = (url) => {
 
   // EPUB or plain text files cannot render natively inside an iframe
   if (/\.epub(?:\?.*)?$/i.test(clean)) {
-    return { src: clean, isShortlink: false, isExternalFile: true };
+    return { src: safeUrl(clean), isShortlink: false, isExternalFile: true };
   }
 
-  return { src: clean, isShortlink: false, isExternalFile: false };
+  return { src: safeUrl(clean), isShortlink: false, isExternalFile: false };
 };

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, Card, DashboardCard, PageHeader, ProgressBar } from '../../components';
 import { useAsync } from '../../hooks/useAsync';
 import { enroll, loadLearnerDashboard } from '../../services/learnerService';
-import { formatDate, formatDateTime } from '../../utils/format';
+import { formatDate, formatDateTime, safeUrl } from '../../utils/format';
 
 export function LearnerDashboard() {
   // Progress refreshes by itself every 10 seconds.
@@ -73,8 +73,8 @@ export function LearnerDashboard() {
             {data.sessions.map((s) => (
               <li key={s.id}>
                 <b>{s.title}</b> <small className="muted">{s.courseTitle}, {formatDateTime(s.scheduledAt)}</small>{' '}
-                {s.meetingUrl && (
-                  <a href={s.meetingUrl} target="_blank" rel="noreferrer">
+                {safeUrl(s.meetingUrl) && (
+                  <a href={safeUrl(s.meetingUrl)} target="_blank" rel="noreferrer">
                     Join
                   </a>
                 )}

@@ -6,7 +6,7 @@ import { Button } from '../common/Button';
 import { Card } from '../common/Card';
 import { FormInput } from '../common/FormInput';
 import { LessonViewer } from '../common/LessonViewer';
-import { slidesEmbed, statusLabel, youtubeEmbed } from '../../utils/format';
+import { safeUrl, slidesEmbed, statusLabel, youtubeEmbed } from '../../utils/format';
 
 const TYPES = ['TEXT', 'VIDEO', 'AUDIO', 'SLIDES'];
 
@@ -83,6 +83,11 @@ export const LessonEditor = ({ moduleId, lesson, defaultType = 'TEXT', onSaved, 
       } else if (cleanUrl && f.contentType === 'VIDEO') {
         const yt = youtubeEmbed(cleanUrl);
         if (yt) cleanUrl = yt;
+      }
+
+      if (cleanUrl && !safeUrl(cleanUrl)) {
+        setBusy(false);
+        return setError('The lesson link must be a web address starting with http:// or https://.');
       }
 
       const payload = {

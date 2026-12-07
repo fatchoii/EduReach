@@ -60,6 +60,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         // actions every signed-in user may do
                         .requestMatchers(HttpMethod.POST, "/api/assessments/*/submit").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/lessons/*/complete").authenticated()
