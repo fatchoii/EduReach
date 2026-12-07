@@ -16,10 +16,12 @@ public class QuestionBankService {
 
     private final QuestionBankRepository questionBankRepository;
     private final AssessmentRepository assessmentRepository;
+    private final AccessService access;
 
-    public QuestionBankService(QuestionBankRepository questionBankRepository, AssessmentRepository assessmentRepository) {
+    public QuestionBankService(QuestionBankRepository questionBankRepository, AssessmentRepository assessmentRepository, AccessService access) {
         this.questionBankRepository = questionBankRepository;
         this.assessmentRepository = assessmentRepository;
+        this.access = access;
     }
 
     public List<QuestionBankDto> findAll(Long assessmentId, Long moduleId) {
@@ -33,17 +35,22 @@ public class QuestionBankService {
         } else {
             list = questionBankRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.isCourseStaff(e.getAssessment().getModule().getCourse())).map(this::toDto).toList();
     }
 
     public QuestionBankDto findById(Long id) {
-        return toDto(get(id));
+        QuestionBank e = get(id);
+        if (!(access.isCourseStaff(e.getAssessment().getModule().getCourse()))) {
+            throw new ResourceNotFoundException("QuestionBank not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public QuestionBankDto create(QuestionBankDto dto) {
         QuestionBank entity = new QuestionBank();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getAssessment().getModule().getCourse().getInstructor());
         QuestionBank saved = questionBankRepository.save(entity);
         return toDto(saved);
     }
@@ -51,16 +58,17 @@ public class QuestionBankService {
     @Transactional
     public QuestionBankDto update(Long id, QuestionBankDto dto) {
         QuestionBank entity = get(id);
+        access.requireOwnerOrAdmin(entity.getAssessment().getModule().getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getAssessment().getModule().getCourse().getInstructor());
         return toDto(questionBankRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!questionBankRepository.existsById(id)) {
-            throw new ResourceNotFoundException("QuestionBank not found with id " + id);
-        }
-        questionBankRepository.deleteById(id);
+        QuestionBank entity = get(id);
+        access.requireOwnerOrAdmin(entity.getAssessment().getModule().getCourse().getInstructor());
+        questionBankRepository.delete(entity);
     }
 
     private QuestionBank get(Long id) {

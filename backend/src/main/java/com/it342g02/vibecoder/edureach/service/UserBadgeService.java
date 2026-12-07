@@ -19,11 +19,13 @@ public class UserBadgeService {
     private final UserBadgeRepository userBadgeRepository;
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
+    private final AccessService access;
 
-    public UserBadgeService(UserBadgeRepository userBadgeRepository, UserRepository userRepository, CourseRepository courseRepository) {
+    public UserBadgeService(UserBadgeRepository userBadgeRepository, UserRepository userRepository, CourseRepository courseRepository, AccessService access) {
         this.userBadgeRepository = userBadgeRepository;
         this.userRepository = userRepository;
         this.courseRepository = courseRepository;
+        this.access = access;
     }
 
     public List<UserBadgeDto> findAll(Long userId, Long courseId) {
@@ -37,17 +39,22 @@ public class UserBadgeService {
         } else {
             list = userBadgeRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.isSelfOrCourseStaff(e.getUser(), e.getCourse())).map(this::toDto).toList();
     }
 
     public UserBadgeDto findById(Long id) {
-        return toDto(get(id));
+        UserBadge e = get(id);
+        if (!(access.isSelfOrCourseStaff(e.getUser(), e.getCourse()))) {
+            throw new ResourceNotFoundException("UserBadge not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public UserBadgeDto create(UserBadgeDto dto) {
         UserBadge entity = new UserBadge();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         UserBadge saved = userBadgeRepository.save(entity);
         return toDto(saved);
     }
@@ -55,16 +62,17 @@ public class UserBadgeService {
     @Transactional
     public UserBadgeDto update(Long id, UserBadgeDto dto) {
         UserBadge entity = get(id);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         return toDto(userBadgeRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!userBadgeRepository.existsById(id)) {
-            throw new ResourceNotFoundException("UserBadge not found with id " + id);
-        }
-        userBadgeRepository.deleteById(id);
+        UserBadge entity = get(id);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
+        userBadgeRepository.delete(entity);
     }
 
     private UserBadge get(Long id) {

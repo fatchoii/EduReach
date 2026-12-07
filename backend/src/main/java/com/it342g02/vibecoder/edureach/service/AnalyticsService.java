@@ -2,10 +2,12 @@ package com.it342g02.vibecoder.edureach.service;
 
 import com.it342g02.vibecoder.edureach.dto.SkillMasteryDto;
 import com.it342g02.vibecoder.edureach.dto.StudentMasteryDto;
+import com.it342g02.vibecoder.edureach.entity.Course;
 import com.it342g02.vibecoder.edureach.entity.Module;
 import com.it342g02.vibecoder.edureach.entity.Submission;
 import com.it342g02.vibecoder.edureach.entity.User;
 import com.it342g02.vibecoder.edureach.exception.ResourceNotFoundException;
+import com.it342g02.vibecoder.edureach.repository.CourseRepository;
 import com.it342g02.vibecoder.edureach.repository.EnrollmentRepository;
 import com.it342g02.vibecoder.edureach.repository.ModuleRepository;
 import com.it342g02.vibecoder.edureach.repository.SubmissionRepository;
@@ -27,16 +29,24 @@ public class AnalyticsService {
     private final EnrollmentRepository enrollmentRepository;
     private final SubmissionRepository submissionRepository;
     private final UserRepository userRepository;
+    private final CourseRepository courseRepository;
+    private final AccessService access;
 
     public AnalyticsService(ModuleRepository moduleRepository, EnrollmentRepository enrollmentRepository,
-                            SubmissionRepository submissionRepository, UserRepository userRepository) {
+                            SubmissionRepository submissionRepository, UserRepository userRepository,
+                            CourseRepository courseRepository, AccessService access) {
         this.moduleRepository = moduleRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.submissionRepository = submissionRepository;
         this.userRepository = userRepository;
+        this.courseRepository = courseRepository;
+        this.access = access;
     }
 
     public List<StudentMasteryDto> courseMastery(Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> new ResourceNotFoundException("Course not found with id " + courseId));
+        access.requireCourseStaff(course);
         List<Module> modules = moduleRepository.findByCourseIdOrderByOrderIndexAsc(courseId);
         Map<Long, List<Submission>> byStudent = submissionRepository.findByAssessmentModuleCourseId(courseId).stream()
                 .collect(Collectors.groupingBy(s -> s.getUser().getId()));
@@ -47,6 +57,7 @@ public class AnalyticsService {
     }
 
     public StudentMasteryDto studentMastery(Long studentId) {
+        access.requireCanViewStudent(studentId);
         User student = userRepository.findById(studentId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id " + studentId));
         List<Submission> submissions = submissionRepository.findByUserId(studentId);

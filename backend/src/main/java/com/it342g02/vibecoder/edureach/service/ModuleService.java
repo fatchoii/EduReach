@@ -16,10 +16,12 @@ public class ModuleService {
 
     private final ModuleRepository moduleRepository;
     private final CourseRepository courseRepository;
+    private final AccessService access;
 
-    public ModuleService(ModuleRepository moduleRepository, CourseRepository courseRepository) {
+    public ModuleService(ModuleRepository moduleRepository, CourseRepository courseRepository, AccessService access) {
         this.moduleRepository = moduleRepository;
         this.courseRepository = courseRepository;
+        this.access = access;
     }
 
     public List<ModuleDto> findAll(Long courseId) {
@@ -29,17 +31,22 @@ public class ModuleService {
         } else {
             list = moduleRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.canReadContent(e.getCourse(), null, null)).map(this::toDto).toList();
     }
 
     public ModuleDto findById(Long id) {
-        return toDto(get(id));
+        Module e = get(id);
+        if (!(access.canReadContent(e.getCourse(), null, null))) {
+            throw new ResourceNotFoundException("Module not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public ModuleDto create(ModuleDto dto) {
         Module entity = new Module();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         Module saved = moduleRepository.save(entity);
         return toDto(saved);
     }
@@ -47,16 +54,17 @@ public class ModuleService {
     @Transactional
     public ModuleDto update(Long id, ModuleDto dto) {
         Module entity = get(id);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         return toDto(moduleRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!moduleRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Module not found with id " + id);
-        }
-        moduleRepository.deleteById(id);
+        Module entity = get(id);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
+        moduleRepository.delete(entity);
     }
 
     private Module get(Long id) {

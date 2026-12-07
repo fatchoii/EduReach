@@ -24,11 +24,12 @@ public class PublishService {
     private final CourseService courseService;
     private final LessonService lessonService;
     private final AssessmentService assessmentService;
+    private final AccessService access;
 
     public PublishService(CourseRepository courseRepository, LessonRepository lessonRepository,
                           AssessmentRepository assessmentRepository, AlertService alertService,
                           CourseService courseService, LessonService lessonService,
-                          AssessmentService assessmentService) {
+                          AssessmentService assessmentService, AccessService access) {
         this.courseRepository = courseRepository;
         this.lessonRepository = lessonRepository;
         this.assessmentRepository = assessmentRepository;
@@ -36,12 +37,14 @@ public class PublishService {
         this.courseService = courseService;
         this.lessonService = lessonService;
         this.assessmentService = assessmentService;
+        this.access = access;
     }
 
     @Transactional
     public CourseDto setCoursePublished(Long id, boolean published) {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id " + id));
+        access.requireOwnerOrAdmin(course.getInstructor());
         course.setStatus(published ? "PUBLISHED" : "DRAFT");
         courseRepository.save(course);
         if (published) {
@@ -55,6 +58,7 @@ public class PublishService {
     public LessonDto setLessonPublished(Long id, boolean published) {
         Lesson lesson = lessonRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found with id " + id));
+        access.requireOwnerOrAdmin(lesson.getModule().getCourse().getInstructor());
         lesson.setStatus(published ? "PUBLISHED" : "DRAFT");
         lessonRepository.save(lesson);
         if (published) {
@@ -69,6 +73,7 @@ public class PublishService {
     public AssessmentDto setAssessmentPublished(Long id, boolean published) {
         Assessment assessment = assessmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Assessment not found with id " + id));
+        access.requireOwnerOrAdmin(assessment.getModule().getCourse().getInstructor());
         assessment.setStatus(published ? "ACTIVE" : "DRAFT");
         assessmentRepository.save(assessment);
         if (published) {

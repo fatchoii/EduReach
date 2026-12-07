@@ -21,6 +21,7 @@ import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -44,11 +45,12 @@ public class AlertService {
     private final SubmissionRepository submissionRepository;
     private final ObjectProvider<JavaMailSender> mailSender;
     private final String mailFrom;
+    private final InsertGuard insertGuard;
 
     public AlertService(NotificationRepository notificationRepository, NotificationSettingRepository settingRepository,
                         EnrollmentRepository enrollmentRepository, AssessmentRepository assessmentRepository,
                         SubmissionRepository submissionRepository, ObjectProvider<JavaMailSender> mailSender,
-                        @Value("${spring.mail.username:}") String mailFrom) {
+                        @Value("${spring.mail.username:}") String mailFrom, InsertGuard insertGuard) {
         this.notificationRepository = notificationRepository;
         this.settingRepository = settingRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -56,6 +58,7 @@ public class AlertService {
         this.submissionRepository = submissionRepository;
         this.mailSender = mailSender;
         this.mailFrom = mailFrom;
+        this.insertGuard = insertGuard;
     }
 
     /** Returns true when a notification was created (false when skipped: duplicate or switched off). */
@@ -78,7 +81,11 @@ public class AlertService {
         notification.setType(type);
         notification.setRefKey(refKey);
         notification.setRead(false);
-        notificationRepository.save(notification);
+        try {
+            insertGuard.insert(notificationRepository, notification);
+        } catch (DataIntegrityViolationException duplicate) {
+            return false; // the same alert was created a moment ago by another request
+        }
         if (setting != null && Boolean.TRUE.equals(setting.getEmailAlerts())) {
             sendEmail(user.getEmail(), title, message);
         }

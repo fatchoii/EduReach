@@ -19,11 +19,13 @@ public class EnrollmentService {
     private final EnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
+    private final AccessService access;
 
-    public EnrollmentService(EnrollmentRepository enrollmentRepository, UserRepository userRepository, CourseRepository courseRepository) {
+    public EnrollmentService(EnrollmentRepository enrollmentRepository, UserRepository userRepository, CourseRepository courseRepository, AccessService access) {
         this.enrollmentRepository = enrollmentRepository;
         this.userRepository = userRepository;
         this.courseRepository = courseRepository;
+        this.access = access;
     }
 
     public List<EnrollmentDto> findAll(Long userId, Long courseId) {
@@ -37,17 +39,22 @@ public class EnrollmentService {
         } else {
             list = enrollmentRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.isSelfOrCourseStaff(e.getUser(), e.getCourse())).map(this::toDto).toList();
     }
 
     public EnrollmentDto findById(Long id) {
-        return toDto(get(id));
+        Enrollment e = get(id);
+        if (!(access.isSelfOrCourseStaff(e.getUser(), e.getCourse()))) {
+            throw new ResourceNotFoundException("Enrollment not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public EnrollmentDto create(EnrollmentDto dto) {
         Enrollment entity = new Enrollment();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         Enrollment saved = enrollmentRepository.save(entity);
         return toDto(saved);
     }
@@ -55,16 +62,17 @@ public class EnrollmentService {
     @Transactional
     public EnrollmentDto update(Long id, EnrollmentDto dto) {
         Enrollment entity = get(id);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         return toDto(enrollmentRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!enrollmentRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Enrollment not found with id " + id);
-        }
-        enrollmentRepository.deleteById(id);
+        Enrollment entity = get(id);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
+        enrollmentRepository.delete(entity);
     }
 
     private Enrollment get(Long id) {

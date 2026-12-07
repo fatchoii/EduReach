@@ -6,6 +6,7 @@ import com.it342g02.vibecoder.edureach.entity.Enrollment;
 import com.it342g02.vibecoder.edureach.entity.Lesson;
 import com.it342g02.vibecoder.edureach.entity.LessonProgress;
 import com.it342g02.vibecoder.edureach.entity.Module;
+import com.it342g02.vibecoder.edureach.entity.Role;
 import com.it342g02.vibecoder.edureach.entity.User;
 import com.it342g02.vibecoder.edureach.exception.ResourceNotFoundException;
 import com.it342g02.vibecoder.edureach.repository.AssessmentRepository;
@@ -19,6 +20,8 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,11 +40,13 @@ public class ProgressService {
     private final SubmissionRepository submissionRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
+    private final AccessService access;
+    private final InsertGuard insertGuard;
 
     public ProgressService(LessonRepository lessonRepository, LessonProgressRepository lessonProgressRepository,
                            ModuleRepository moduleRepository, AssessmentRepository assessmentRepository,
                            SubmissionRepository submissionRepository, EnrollmentRepository enrollmentRepository,
-                           UserRepository userRepository) {
+                           UserRepository userRepository, AccessService access, InsertGuard insertGuard) {
         this.lessonRepository = lessonRepository;
         this.lessonProgressRepository = lessonProgressRepository;
         this.moduleRepository = moduleRepository;
@@ -49,6 +54,8 @@ public class ProgressService {
         this.submissionRepository = submissionRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.userRepository = userRepository;
+        this.access = access;
+        this.insertGuard = insertGuard;
     }
 
     @Transactional
@@ -57,8 +64,16 @@ public class ProgressService {
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson not found with id " + lessonId));
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (user.getRole() != Role.LEARNER) {
+            throw new AccessDeniedException("Only learners can complete lessons");
+        }
+        Course course = lesson.getModule().getCourse();
+        if (!"PUBLISHED".equals(course.getStatus()) || !"PUBLISHED".equals(lesson.getStatus())) {
+            throw new ResourceNotFoundException("Lesson not found with id " + lessonId);
+        }
+        access.requireEnrolled(user, course);
         markComplete(user, lesson, null);
-        return recalculate(user, lesson.getModule().getCourse());
+        return recalculate(user, course);
     }
 
     @Transactional
@@ -73,7 +88,11 @@ public class ProgressService {
         if (at != null) {
             progress.setCompletedAt(at);
         }
-        lessonProgressRepository.save(progress);
+        try {
+            insertGuard.insert(lessonProgressRepository, progress);
+        } catch (DataIntegrityViolationException alreadyRecorded) {
+            // Another request recorded the same completion at the same moment: nothing more to do.
+        }
     }
 
     /** Recomputes the learner's progress in a course and stores it on their enrollment. */

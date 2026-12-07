@@ -16,10 +16,12 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final AccessService access;
 
-    public NotificationService(NotificationRepository notificationRepository, UserRepository userRepository) {
+    public NotificationService(NotificationRepository notificationRepository, UserRepository userRepository, AccessService access) {
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
+        this.access = access;
     }
 
     public List<NotificationDto> findAll(Long userId) {
@@ -29,17 +31,23 @@ public class NotificationService {
         } else {
             list = notificationRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.isAdmin() || access.isSelf(e.getUser())).map(this::toDto).toList();
     }
 
     public NotificationDto findById(Long id) {
-        return toDto(get(id));
+        Notification e = get(id);
+        if (!(access.isAdmin() || access.isSelf(e.getUser()))) {
+            throw new ResourceNotFoundException("Notification not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public NotificationDto create(NotificationDto dto) {
         Notification entity = new Notification();
+        access.requireAdmin();
         apply(entity, dto);
+        
         Notification saved = notificationRepository.save(entity);
         return toDto(saved);
     }
@@ -47,16 +55,16 @@ public class NotificationService {
     @Transactional
     public NotificationDto update(Long id, NotificationDto dto) {
         Notification entity = get(id);
+        access.requireAdmin();
         apply(entity, dto);
         return toDto(notificationRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!notificationRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Notification not found with id " + id);
-        }
-        notificationRepository.deleteById(id);
+        Notification entity = get(id);
+        access.requireAdmin();
+        notificationRepository.delete(entity);
     }
 
     private Notification get(Long id) {

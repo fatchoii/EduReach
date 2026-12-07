@@ -8,6 +8,7 @@ import com.it342g02.vibecoder.edureach.entity.Course;
 import com.it342g02.vibecoder.edureach.entity.Enrollment;
 import com.it342g02.vibecoder.edureach.entity.Notification;
 import com.it342g02.vibecoder.edureach.entity.NotificationSetting;
+import com.it342g02.vibecoder.edureach.entity.Role;
 import com.it342g02.vibecoder.edureach.entity.User;
 import com.it342g02.vibecoder.edureach.exception.ResourceNotFoundException;
 import com.it342g02.vibecoder.edureach.repository.CourseRepository;
@@ -18,6 +19,7 @@ import com.it342g02.vibecoder.edureach.repository.UserRepository;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,11 +36,13 @@ public class LearnerService {
     private final SubmissionService submissionService;
     private final NotificationService notificationService;
     private final EnrollmentService enrollmentService;
+    private final InsertGuard insertGuard;
 
     public LearnerService(UserRepository userRepository, CourseRepository courseRepository,
                           EnrollmentRepository enrollmentRepository, NotificationRepository notificationRepository,
                           NotificationSettingRepository settingRepository, SubmissionService submissionService,
-                          NotificationService notificationService, EnrollmentService enrollmentService) {
+                          NotificationService notificationService, EnrollmentService enrollmentService,
+                          InsertGuard insertGuard) {
         this.userRepository = userRepository;
         this.courseRepository = courseRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -47,6 +51,7 @@ public class LearnerService {
         this.submissionService = submissionService;
         this.notificationService = notificationService;
         this.enrollmentService = enrollmentService;
+        this.insertGuard = insertGuard;
     }
 
     @Transactional(readOnly = true)
@@ -89,6 +94,9 @@ public class LearnerService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Course not found with id " + courseId));
+        if (user.getRole() != Role.LEARNER) {
+            throw new AccessDeniedException("Only learners can enroll in a course");
+        }
         if (!"PUBLISHED".equals(course.getStatus())) {
             throw new ResourceNotFoundException("Course is not published");
         }
@@ -96,7 +104,11 @@ public class LearnerService {
             Enrollment enrollment = new Enrollment();
             enrollment.setUser(user);
             enrollment.setCourse(course);
-            enrollmentRepository.save(enrollment);
+            try {
+                insertGuard.insert(enrollmentRepository, enrollment);
+            } catch (DataIntegrityViolationException alreadyEnrolled) {
+                // Enrolled by another request a moment ago: that is the result we wanted.
+            }
         }
         return enrollmentService.findAll(user.getId(), courseId).get(0);
     }

@@ -17,11 +17,13 @@ public class LiveSessionService {
     private final LiveSessionRepository liveSessionRepository;
     private final CourseRepository courseRepository;
     private final AlertService alertService;
+    private final AccessService access;
 
-    public LiveSessionService(LiveSessionRepository liveSessionRepository, CourseRepository courseRepository, AlertService alertService) {
+    public LiveSessionService(LiveSessionRepository liveSessionRepository, CourseRepository courseRepository, AlertService alertService, AccessService access) {
         this.liveSessionRepository = liveSessionRepository;
         this.courseRepository = courseRepository;
         this.alertService = alertService;
+        this.access = access;
     }
 
     public List<LiveSessionDto> findAll(Long courseId) {
@@ -31,17 +33,22 @@ public class LiveSessionService {
         } else {
             list = liveSessionRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.canReadContent(e.getCourse(), null, null)).map(this::toDto).toList();
     }
 
     public LiveSessionDto findById(Long id) {
-        return toDto(get(id));
+        LiveSession e = get(id);
+        if (!(access.canReadContent(e.getCourse(), null, null))) {
+            throw new ResourceNotFoundException("LiveSession not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public LiveSessionDto create(LiveSessionDto dto) {
         LiveSession entity = new LiveSession();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         LiveSession saved = liveSessionRepository.save(entity);
         alertService.onLiveSessionScheduled(saved);
         return toDto(saved);
@@ -50,16 +57,17 @@ public class LiveSessionService {
     @Transactional
     public LiveSessionDto update(Long id, LiveSessionDto dto) {
         LiveSession entity = get(id);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
         return toDto(liveSessionRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!liveSessionRepository.existsById(id)) {
-            throw new ResourceNotFoundException("LiveSession not found with id " + id);
-        }
-        liveSessionRepository.deleteById(id);
+        LiveSession entity = get(id);
+        access.requireOwnerOrAdmin(entity.getCourse().getInstructor());
+        liveSessionRepository.delete(entity);
     }
 
     private LiveSession get(Long id) {
@@ -82,7 +90,7 @@ public class LiveSessionService {
             e.setScheduledAt(d.scheduledAt());
         }
         if (d.meetingUrl() != null) {
-            e.setMeetingUrl(d.meetingUrl());
+            e.setMeetingUrl(UrlRules.webUrl(d.meetingUrl(), "Meeting link"));
         }
     }
 

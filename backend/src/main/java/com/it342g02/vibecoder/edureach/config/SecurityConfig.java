@@ -31,14 +31,14 @@ public class SecurityConfig {
     private static final String[] STAFF_WRITE = {
             "/api/courses/**", "/api/modules/**", "/api/lessons/**", "/api/assessments/**",
             "/api/questions/**", "/api/enrollments/**", "/api/submissions/**",
-            "/api/submission-answers/**", "/api/badges/**", "/api/parent-students/**",
-            "/api/live-sessions/**", "/api/lesson-progress/**"
+            "/api/submission-answers/**", "/api/badges/**",
+            "/api/live-sessions/**", "/api/lesson-progress/**", "/api/files/**"
     };
 
     /** Only instructors and admins may read these (they contain answers or other learners' data). */
     private static final String[] STAFF_READ = {
             "/api/questions/**", "/api/submissions/**", "/api/submission-answers/**",
-            "/api/users/**", "/api/enrollments/**", "/api/lesson-progress/**"
+            "/api/enrollments/**", "/api/lesson-progress/**"
     };
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -60,6 +60,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         // actions every signed-in user may do
                         .requestMatchers(HttpMethod.POST, "/api/assessments/*/submit").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/lessons/*/complete").authenticated()
@@ -69,8 +70,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/sync-policy").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/users/*/role").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/users/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/parent-students/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/parent-students/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/parent-students/**").hasRole("ADMIN")
                         // instructors and admins
                         .requestMatchers(HttpMethod.POST, "/api/notifications/run-reminders").hasAnyRole("INSTRUCTOR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/notifications/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/notifications/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/notifications/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/courses/*/mastery").hasAnyRole("INSTRUCTOR", "ADMIN")
                         .requestMatchers(HttpMethod.GET, STAFF_READ).hasAnyRole("INSTRUCTOR", "ADMIN")
                         .requestMatchers(HttpMethod.POST, STAFF_WRITE).hasAnyRole("INSTRUCTOR", "ADMIN")

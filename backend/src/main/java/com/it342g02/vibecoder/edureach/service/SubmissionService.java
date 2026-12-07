@@ -19,11 +19,13 @@ public class SubmissionService {
     private final SubmissionRepository submissionRepository;
     private final AssessmentRepository assessmentRepository;
     private final UserRepository userRepository;
+    private final AccessService access;
 
-    public SubmissionService(SubmissionRepository submissionRepository, AssessmentRepository assessmentRepository, UserRepository userRepository) {
+    public SubmissionService(SubmissionRepository submissionRepository, AssessmentRepository assessmentRepository, UserRepository userRepository, AccessService access) {
         this.submissionRepository = submissionRepository;
         this.assessmentRepository = assessmentRepository;
         this.userRepository = userRepository;
+        this.access = access;
     }
 
     public List<SubmissionDto> findAll(Long assessmentId, Long userId) {
@@ -37,17 +39,22 @@ public class SubmissionService {
         } else {
             list = submissionRepository.findAll();
         }
-        return list.stream().map(this::toDto).toList();
+        return list.stream().filter(e -> access.isSelfOrCourseStaff(e.getUser(), e.getAssessment().getModule().getCourse())).map(this::toDto).toList();
     }
 
     public SubmissionDto findById(Long id) {
-        return toDto(get(id));
+        Submission e = get(id);
+        if (!(access.isSelfOrCourseStaff(e.getUser(), e.getAssessment().getModule().getCourse()))) {
+            throw new ResourceNotFoundException("Submission not found with id " + id);
+        }
+        return toDto(e);
     }
 
     @Transactional
     public SubmissionDto create(SubmissionDto dto) {
         Submission entity = new Submission();
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getAssessment().getModule().getCourse().getInstructor());
         Submission saved = submissionRepository.save(entity);
         return toDto(saved);
     }
@@ -55,16 +62,17 @@ public class SubmissionService {
     @Transactional
     public SubmissionDto update(Long id, SubmissionDto dto) {
         Submission entity = get(id);
+        access.requireOwnerOrAdmin(entity.getAssessment().getModule().getCourse().getInstructor());
         apply(entity, dto);
+        access.requireOwnerOrAdmin(entity.getAssessment().getModule().getCourse().getInstructor());
         return toDto(submissionRepository.save(entity));
     }
 
     @Transactional
     public void delete(Long id) {
-        if (!submissionRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Submission not found with id " + id);
-        }
-        submissionRepository.deleteById(id);
+        Submission entity = get(id);
+        access.requireOwnerOrAdmin(entity.getAssessment().getModule().getCourse().getInstructor());
+        submissionRepository.delete(entity);
     }
 
     private Submission get(Long id) {
