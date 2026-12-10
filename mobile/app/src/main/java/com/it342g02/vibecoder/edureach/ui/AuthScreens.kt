@@ -111,7 +111,7 @@ fun RegisterScreen(onLogin: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
-            value = password, onValueChange = { password = it }, label = { Text("Password (6+ characters)") },
+            value = password, onValueChange = { password = it }, label = { Text("Password (8+ characters)") },
             singleLine = true, visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth(),
         )
@@ -122,8 +122,8 @@ fun RegisterScreen(onLogin: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = {
-                if (password.length < 6) {
-                    error = "Password must be at least 6 characters"
+                if (password.length < 8) {
+                    error = "Password must be at least 8 characters"
                     return@Button
                 }
                 scope.launch {

@@ -6,8 +6,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val debugUrl = (project.findProperty("edureachDebugUrl") as String?) ?: "http://10.0.2.2:8080/"
-val releaseUrl = (project.findProperty("edureachReleaseUrl") as String?) ?: "https://YOUR-DEPLOYED-API.example.com/"
+val debugUrl = (project.findProperty("edureachDebugUrl") as String?) ?: "https://edureach-nb63.onrender.com/"
+val releaseUrl = (project.findProperty("edureachReleaseUrl") as String?) ?: "https://edureach-nb63.onrender.com/"
 
 android {
     namespace = "com.it342g02.vibecoder.edureach"
@@ -17,8 +17,8 @@ android {
         applicationId = "com.it342g02.vibecoder.edureach"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.0.0"
     }
 
     buildTypes {
@@ -28,6 +28,9 @@ android {
         release {
             isMinifyEnabled = false
             buildConfigField("String", "API_URL", "\"$releaseUrl\"")
+            // Signed with Android Studio's debug key so the release APK installs on a phone for the class demo
+            // without creating a keystore. For a Play Store upload, use Build > Generate Signed App Bundle / APK.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

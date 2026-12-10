@@ -35,8 +35,11 @@ class AppContainer(private val context: Context) {
                 level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
             },
         )
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        // The free Render backend sleeps when idle and needs up to about a minute to wake up,
+        // so the first request after a pause must be allowed to wait that long.
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
     private val api: EduReachApi = Retrofit.Builder()

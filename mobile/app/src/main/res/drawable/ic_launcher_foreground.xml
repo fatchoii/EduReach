@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EduReach launcher icon: a plus and a minus sign (Grade 3 addition and subtraction). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- plus -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,28h8v10h10v8h-10v10h-8v-10h-10v-8h10z" />
+    <!-- minus -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M56,63h26v8h-26z" />
+</vector>

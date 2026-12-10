@@ -59,6 +59,7 @@ fun Throwable.friendly(): String = when (this) {
         }
         message ?: "Request failed (${code()})"
     }
+    is java.net.SocketTimeoutException -> "The server is waking up (this can take about a minute). Please try again."
     is IOException -> "Cannot reach the server. Check your connection."
     else -> message ?: "Something went wrong"
 }
